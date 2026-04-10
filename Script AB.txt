@@ -1,0 +1,135 @@
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- State Variables
+local espOn = false
+local botOn = false
+
+-- --- CREATE GUI ---
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SimpleControl"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(0, 150, 0, 100)
+Frame.Position = UDim2.new(0, 10, 0.5, -50)
+Frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+Frame.Active = true
+Frame.Draggable = true -- Deprecated but still works in many executors
+
+local espBtn = Instance.new("TextButton", Frame)
+espBtn.Size = UDim2.new(1, -10, 0, 40)
+espBtn.Position = UDim2.new(0, 5, 0, 5)
+espBtn.Text = "ESP: OFF"
+espBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+espBtn.TextColor3 = Color3.new(1, 1, 1)
+
+local botBtn = Instance.new("TextButton", Frame)
+botBtn.Size = UDim2.new(1, -10, 0, 40)
+botBtn.Position = UDim2.new(0, 5, 0, 50)
+botBtn.Text = "BOT: OFF"
+botBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+botBtn.TextColor3 = Color3.new(1, 1, 1)
+
+-- --- CONTROL LOGIC ---
+
+-- Toggle ESP
+espBtn.MouseButton1Click:Connect(function()
+    espOn = not espOn
+    espBtn.Text = "ESP: " .. (espOn and "ON" or "OFF")
+    espBtn.BackgroundColor3 = espOn and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(200, 0, 0)
+end)
+
+-- Toggle Bot
+botBtn.MouseButton1Click:Connect(function()
+    botOn = not botOn
+    botBtn.Text = "BOT: " .. (botOn and "ON" or "OFF")
+    botBtn.BackgroundColor3 = botOn and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(200, 0, 0)
+end)
+
+-- --- ESP FUNCTION ---
+local function createESP(player)
+    if player == LocalPlayer then return end
+    
+    local function setupESP(character)
+        local head = character:WaitForChild("Head", 10)
+        if head then
+            -- Clean up old ESP if exists
+            if head:FindFirstChild("ESP_Tag") then head.ESP_Tag:Destroy() end
+            
+            local bill = Instance.new("BillboardGui", head)
+            bill.Name = "ESP_Tag"
+            bill.Size = UDim2.new(0, 100, 0, 20)
+            bill.AlwaysOnTop = true
+            bill.ExtentsOffset = Vector3.new(0, 2, 0)
+            bill.Enabled = espOn
+            
+            local label = Instance.new("TextLabel", bill)
+            label.Size = UDim2.new(1, 0, 1, 0)
+            label.Text = player.Name
+            label.TextColor3 = Color3.new(1, 0, 0)
+            label.BackgroundTransparency = 1
+            label.TextStrokeTransparency = 0
+            
+            -- Simple loop to update visibility
+            task.spawn(function()
+                while character.Parent do
+                    bill.Enabled = espOn
+                    task.wait(0.5)
+                end
+            end)
+        end
+    end
+    
+    if player.Character then setupESP(player.Character) end
+    player.CharacterAdded:Connect(setupESP)
+end
+
+-- Initialize ESP for current and new players
+for _, p in pairs(Players:GetPlayers()) do createESP(p) end
+Players.PlayerAdded:Connect(createESP)
+
+-- --- BOT LOGIC (Target Nearest) ---
+local function getNearestTarget()
+    local target = nil
+    local dist = math.huge
+    local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    
+    if not myRoot then return nil end
+    
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+            local hum = p.Character:FindFirstChild("Humanoid")
+            -- Only target if player is alive
+            if hum and hum.Health > 0 then
+                local d = (myRoot.Position - p.Character.HumanoidRootPart.Position).Magnitude
+                if d < dist then
+                    dist = d
+                    target = p.Character.HumanoidRootPart
+                end
+            end
+        end
+    end
+    return target
+end
+
+-- Heartbeat Loop for Bot Movement
+RunService.Heartbeat:Connect(function()
+    if botOn then
+        local targetPart = getNearestTarget()
+        local myHum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid")
+        
+        if targetPart and myHum then
+            myHum:MoveTo(targetPart.Position)
+            -- Optional: Jump if target is higher
+            if targetPart.Position.Y > (LocalPlayer.Character.HumanoidRootPart.Position.Y + 2) then
+                myHum.Jump = true
+            end
+        end
+    end
+end)
