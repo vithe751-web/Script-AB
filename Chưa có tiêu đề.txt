@@ -1,0 +1,62 @@
+local RunService = game:GetService("RunService")
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+local autoMode = false
+local titleText = "Thế VN"
+
+-- Smooth Rainbow Function
+local function getRainbowColor(t)
+    local frequency = 0.5
+    local r = math.sin(frequency * t + 0) * 127 + 128
+    local g = math.sin(frequency * t + 2) * 127 + 128
+    local b = math.sin(frequency * t + 4) * 127 + 128
+    return Color3.fromRGB(r, g, b)
+end
+
+-- Example: Find Nearest Enemy
+local function findNearestTarget()
+    local closest = nil
+    local dist = math.huge
+    -- Change "Workspace.Enemies" to your game's enemy folder
+    for _, v in pairs(workspace:GetChildren()) do
+        if v:FindFirstChild("Humanoid") and v ~= character then
+            local enemyRoot = v:FindFirstChild("HumanoidRootPart")
+            if enemyRoot then
+                local magnitude = (rootPart.Position - enemyRoot.Position).Magnitude
+                if magnitude < dist then
+                    dist = magnitude
+                    closest = enemyRoot
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- Main Loop
+RunService.RenderStepped:Connect(function(step)
+    local t = tick()
+    
+    -- Update UI Color
+    if titleLabel then
+        titleLabel.Text = titleText
+        titleLabel.TextColor3 = getRainbowColor(t)
+    end
+
+    -- Auto Logic
+    if autoMode then
+        local target = findNearestTarget()
+        if target then
+            -- Simple MoveTo (Basic)
+            character.Humanoid:MoveTo(target.Position)
+            
+            -- Attack if close (Example: 5 studs)
+            if (rootPart.Position - target.Position).Magnitude < 5 then
+                -- Add your attack function here (e.g., RemoteEvent:FireServer())
+                print("Attacking...")
+            end
+        end
+    end
+end)
